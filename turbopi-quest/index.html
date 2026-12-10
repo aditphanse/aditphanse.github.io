@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurboPi Quest</title>
+<meta name="claude:search" content="A 3D game-style interactive portfolio for a robotics student, with day and night modes, sound and a simulated robot camera view. Visitors drive a 3D robot car around a track with a chase camera or map view, with arrow keys or touch, or turn on autopilot to watch it follow the lane, stop for obstacles and obey a traffic light. Each station unlocks a level about the project, with XP, badges and a character-sheet summary. Like an arcade racing game crossed with a resume.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: an arcade cabinet built around a real robotics project, fun but quick for a busy recruiter
+   IDEA the robot's own test track as a game level: drive it, or let Adit's autopilot drive it
+   PICTURE a 3D taped track under warm lab light: seven stations, a traffic light, a cardboard obstacle, the black and yellow robot followed by a chase camera
+   COLOUR graphite cabinet, wheel yellow, signal red and green
+   TYPE Press Start 2P for game labels + Inter for reading
+   LAYOUT laptop: 3D view left, HUD column right; phone: 3D view, touch pad, HUD below */
+:root{color-scheme:dark;--bg:#0c0d10;--bg2:#14161a;--panel:#1b1e23;--line:#2c3037;--ink:#f2f3f5;--mute:#a5aab4;--yel:#ffc21f;--red:#ff4d3d;--grn:#2fd27c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
+.px{font-family:"Press Start 2P",monospace;letter-spacing:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+.btn{min-height:46px;padding:0 18px;border-radius:10px;border:2px solid var(--line);background:var(--panel);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--yel);border-color:var(--yel);color:#111;box-shadow:0 4px 0 #a37a00}
+.btn.pri:active{transform:translateY(3px);box-shadow:0 1px 0 #a37a00}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:14px max(3vw,16px);border-bottom:2px solid var(--line);background:var(--bg2)}
+.top h1{font-size:clamp(14px,1.6vw,18px);color:var(--yel)}
+.top h1 span{color:var(--ink)}
+.top .r{display:flex;flex-wrap:wrap;gap:8px}
+.top .btn{min-height:44px;font-size:14px}
+</style>
+<header class="top">
+  <h1 class="px">TURBOPI QUEST <span>· ADIT PHANSE</span></h1>
+  <div class="r">
+    <button class="btn" id="skipBtn" type="button">Skip to summary</button>
+    <button class="btn" type="button" id="night" aria-pressed="false">Night</button>
+    <button class="btn" type="button" id="mute" aria-pressed="false">Sound on</button>
+    <a class="btn" href="https://github.com/aditphanse/Hiwonder-TurboPi-" rel="noopener">GitHub</a>
+  </div>
+</header>
+
+<style>
+.game{display:grid;gap:16px;padding:16px max(3vw,16px) 28px;max-width:1440px;margin:0 auto}
+@media(min-width:980px){.game{grid-template-columns:minmax(0,1fr) 320px;align-items:start}}
+.stage{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--line);background:#0f1114;touch-action:none}
+#cv{display:block;width:100%;height:auto;cursor:pointer}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 28px);padding:10px 16px;border-radius:10px;background:rgba(10,10,12,.9);border:2px solid var(--yel);font-weight:600;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+.mode{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+.mode button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #111;background:rgba(20,22,26,.9);font-weight:700;font-size:14px}
+.mode button[aria-pressed=true]{background:var(--yel);color:#111}
+.mode .veh[aria-pressed=true]{background:#fff;color:#111}
+.mode .veh+.veh{margin-right:8px}
+.cam{position:absolute;right:12px;bottom:12px;width:min(30%,300px);aspect-ratio:4/3;border:2px solid var(--yel);border-radius:10px;overflow:hidden;display:none;pointer-events:none;box-shadow:0 0 0 2px #111}
+.cam.open{display:block}
+#camOv{display:block;width:100%;height:100%}
+#camLabel{position:absolute;left:6px;top:6px;font:600 11px Inter,sans-serif;color:#fff;background:rgba(0,0,0,.65);padding:2px 6px;border-radius:4px}
+#camToggle{position:absolute;right:12px;top:12px;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #111;background:rgba(20,22,26,.9);font-weight:700;font-size:14px}
+#camToggle[aria-pressed=true]{background:var(--yel);color:#111}
+@media(max-width:640px){.cam{top:64px;bottom:auto;width:56%}}
+.pad{position:absolute;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+.pad button{border-radius:12px;border:2px solid #111;background:rgba(20,22,26,.88);font-size:20px;font-weight:700;user-select:none;-webkit-user-select:none}
+.pad button:active,.pad button.dn{background:var(--yel);color:#111}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .rt{grid-column:3;grid-row:2}
+@media(hover:hover) and (pointer:fine){.pad{display:none}}
+</style>
+<main class="game">
+  <div class="stage" id="stage">
+    <div class="load" id="load">Loading the 3D track…</div>
+    <canvas id="cv" aria-label="3D race track with seven stations. Drive the robot car to each station to unlock a level about Adit's robotics project."></canvas>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="cam" id="camBox"><canvas id="camOv"></canvas><span id="camLabel">Robot camera (simulated)</span></div>
+    <button type="button" id="camToggle" aria-pressed="false">Camera</button>
+    <div class="mode" role="group" aria-label="Driving mode">
+      <button type="button" id="vRobot" class="veh" aria-pressed="true">Robot</button>
+      <button type="button" id="vTaxi" class="veh" aria-pressed="false">Taxi</button>
+      <button type="button" id="mManual" aria-pressed="true">You drive</button>
+      <button type="button" id="mAuto" aria-pressed="false">Autopilot</button>
+      <button type="button" id="mCam" aria-pressed="false">Map view</button>
+    </div>
+    <div class="pad" aria-label="Touch controls">
+      <button type="button" class="u" data-k="up" aria-label="Accelerate">▲</button>
+      <button type="button" class="l" data-k="left" aria-label="Turn left">◀</button>
+      <button type="button" class="d" data-k="down" aria-label="Brake">▼</button>
+      <button type="button" class="rt" data-k="right" aria-label="Turn right">▶</button>
+    </div>
+    <style>
+    .intro{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:rgba(8,9,11,.78);backdrop-filter:blur(3px)}
+    .intro .card{max-width:520px;width:100%;background:var(--bg2);border:2px solid var(--yel);border-radius:18px;padding:clamp(20px,3vw,30px);box-shadow:0 8px 0 #000}
+    .intro h2{font-size:clamp(15px,2vw,20px);color:var(--yel);margin-bottom:14px;line-height:1.5}
+    .intro p{color:var(--mute);margin-bottom:10px}
+    .intro p b{color:var(--ink)}
+    .intro .keys{font:500 14px "JetBrains Mono",monospace;color:var(--ink);background:var(--panel);border-radius:8px;padding:8px 12px;margin:12px 0 18px}
+    .intro .row{display:flex;flex-wrap:wrap;gap:10px}
+    @media(pointer:coarse){.intro .keys{display:none}}
+    @media(max-width:600px){.intro p{font-size:15px}}
+    </style>
+    <div class="intro" id="intro">
+      <div class="card">
+        <h2 class="px">MISSION: MEET ADIT'S ROBOT</h2>
+        <p>Adit built a <b>self-driving robot car</b> that follows lanes, stops for obstacles and obeys traffic lights. Drive it in 3D to <b>7 stations</b> to unlock each part of the project. Takes about 2 minutes.</p>
+        <p>Or switch on <b>Autopilot</b> and watch the robot drive itself the way Adit programmed it. Switch to <b>Taxi</b> to drive in front of the robot and test how it reacts.</p>
+        <div class="keys">Arrows / WASD to drive · P autopilot · C camera · Esc closes a level</div>
+        <div class="row">
+          <button class="btn pri" type="button" id="goManual">Start driving</button>
+          <button class="btn" type="button" id="goAuto">Watch autopilot</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+  .hud{display:grid;gap:12px}
+  .box{background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:16px}
+  .box h2{font-size:11px;color:var(--mute);margin-bottom:12px;line-height:1.6}
+  .xp{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .xp b{font:400 18px "Press Start 2P",monospace;color:var(--yel);white-space:nowrap}
+  .xp span{color:var(--mute);font-size:14px;white-space:nowrap}
+  .bar{height:14px;border-radius:4px;background:#262a31;margin-top:10px;overflow:hidden;border:2px solid #111}
+  .bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--yel) 0 10px,#e5ac00 10px 20px);transition:width .5s}
+  .badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .badge{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 8px;border-radius:10px;border:2px dashed #3a3f47;background:transparent;color:var(--mute);font-size:13px;font-weight:600;text-align:left}
+  .badge b{flex:none;width:26px;height:26px;border-radius:6px;display:grid;place-items:center;background:#262a31;font:400 10px "Press Start 2P",monospace}
+  .badge.got{border-style:solid;border-color:var(--yel);color:var(--ink);background:#26210f}
+  .badge.got b{background:var(--yel);color:#111}
+  .sense{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;text-align:center}
+  #sCar{font-size:14px}
+  .sense div{background:var(--panel);border-radius:10px;padding:8px 4px}
+  .sense span{display:block;font-size:12px;color:var(--mute)}
+  .sense b{font:700 16px Inter,sans-serif;white-space:nowrap}
+  @media(min-width:600px) and (max-width:979px){.hud{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  </style>
+  <aside class="hud" aria-label="Game status">
+    <div class="box">
+      <h2 class="px">RECRUITER XP</h2>
+      <div class="xp"><b id="xpN">0</b><span id="lvN">0 / 7 levels</span></div>
+      <div class="bar"><i id="xpBar"></i></div>
+    </div>
+    <div class="box">
+      <h2 class="px">ROBOT SENSORS</h2>
+      <div class="sense">
+        <div><span>Speed</span><b id="sSpd">0</b></div>
+        <div><span>Sonar</span><b id="sSon">clear</b></div>
+        <div><span>Light</span><b id="sLit">green</b></div>
+        <div><span>Car ahead</span><b id="sCar">none</b></div>
+      </div>
+    </div>
+    <div class="box">
+      <h2 class="px">BADGES</h2>
+      <div class="badges" id="badges"></div>
+    </div>
+  </aside>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:16px;background:rgba(5,6,8,.75)}
+.modal.on{display:grid}
+.mcard{width:100%;max-width:720px;max-height:calc(100svh - 32px);overflow:auto;background:var(--bg2);border:2px solid var(--yel);border-radius:18px;box-shadow:0 8px 0 #000}
+.mhead{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;background:var(--yel);color:#111}
+.mhead p{font:400 11px "Press Start 2P",monospace;line-height:1.6}
+.mhead button{width:44px;height:44px;flex:none;border-radius:10px;border:2px solid #111;background:#111;color:var(--yel);font-size:20px;font-weight:700}
+.mbody{padding:clamp(18px,3vw,28px);display:grid;gap:16px}
+.mbody h3{font-size:clamp(24px,3vw,32px);letter-spacing:-.02em}
+.mbody .lead{color:var(--mute);font-size:17px}
+.mbody ul{margin:0;padding-left:20px;display:grid;gap:8px;color:var(--mute)}
+.mbody ul b{color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.facts div{background:var(--panel);border-radius:12px;padding:12px}
+.facts b{display:block;font:700 22px Inter,sans-serif;color:var(--yel);white-space:nowrap}
+.facts span{font-size:13px;color:var(--mute)}
+.mbody img{width:100%;max-height:320px;object-fit:cover;border-radius:12px;background:#d9d9d7}
+.fx{display:grid;gap:8px}
+.fx div{padding:12px 14px;border-radius:12px;background:var(--panel);font-size:15px;color:var(--mute)}
+.fx div b{display:block;color:var(--ink);margin-bottom:2px}
+.files{display:grid;gap:6px}
+.files a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:12px 14px;border-radius:10px;background:var(--panel);text-decoration:none;border:2px solid transparent}
+.files a:hover{border-color:var(--yel)}
+.files code{font:500 14px "JetBrains Mono",monospace;color:var(--yel)}
+.files span{color:var(--mute);font-size:14px}
+pre{margin:0;padding:16px;border-radius:12px;background:#08090b;overflow-x:auto;font:13px/1.6 "JetBrains Mono",monospace;color:#d7dae0}
+.links{display:grid;gap:8px}
+.lk{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 14px;padding:14px 16px;border-radius:12px;background:var(--panel);text-decoration:none;border:2px solid transparent}
+a.lk:hover{border-color:var(--yel)}
+.lk span{color:var(--mute);font-size:13px;display:block}
+.lk b{overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{padding:6px 12px;border-radius:99px;background:var(--panel);font-size:14px;font-weight:600}
+.mfoot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:0 clamp(18px,3vw,28px) clamp(18px,3vw,28px)}
+.mfoot small{color:var(--yel);font:400 11px "Press Start 2P",monospace;line-height:1.6}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mcard">
+    <div class="mhead"><p id="mKick">LEVEL 1</p><button type="button" id="mClose" aria-label="Close">✕</button></div>
+    <div class="mbody" id="mBody"></div>
+    <div class="mfoot"><small id="mXp"></small><button class="btn pri" type="button" id="mGo">Keep driving</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="scenery.js"></script>
+<script src="boxphysics.js"></script>
+<script src="traffic.js"></script>
+<script src="track.js"></script>
+<script src="models.js"></script>
+<script src="camview.js"></script>
+<script src="audio.js"></script>
+<script>
+{
+if(!window.THREE){document.getElementById('load').textContent='The 3D engine could not load. Check your connection and reload.';}
+const $=id=>document.getElementById(id);
+const GH='https://github.com/aditphanse/Hiwonder-TurboPi-/blob/main/';
+const IMG='<img src="turbopi.jpg" alt="Adit\'s TurboPi robot: black metal chassis, four yellow mecanum wheels, camera on a raised bracket and an ultrasonic sensor at the front" width="944" height="848">';
+
+const ST=[
+ {id:'hw',name:'Garage',badge:'Hardware',f:.05,html:`<h3>The robot</h3><p class="lead">A Hiwonder TurboPi kit that Adit assembled himself, then turned into a self-driving car.</p>${IMG}
+  <ul><li><b>Camera</b> on a raised bracket, angled down to see the lane and the lights. Getting the angle right took trial and error.</li>
+  <li><b>HC-SR04 ultrasonic sensor</b> mounted low at the front so it catches short obstacles.</li>
+  <li><b>Raspberry Pi 4B</b> runs all the code. An <b>STM32 board</b> drives the motors and talks to the Pi over serial.</li>
+  <li><b>Four mecanum wheels</b> with angled rollers, each on its own DC gear motor. A 7.4 V Li-ion pack powers everything.</li></ul>`},
+ {id:'lane',name:'Lane Lab',badge:'Computer vision',f:.17,html:`<h3>Lane following</h3><p class="lead">The camera finds the taped lane lines and the robot steers itself back to the centre, even on curves.</p>
+  <div class="facts"><div><b>640×480</b><span>camera frame size</span></div><div><b>45 px</b><span>dead zone before steering</span></div><div><b>~30 ms</b><span>per control loop</span></div></div>
+  <ul><li>Each frame is converted and masked with <b>OpenCV</b> to pick out the lane lines.</li>
+  <li>The gap between the lane centre and the image centre becomes a steering correction using <b>proportional-derivative control</b>, plus a curvature term for upcoming bends.</li>
+  <li>Steering and speed changes are rate-limited so the car never jerks. Sharper turns mean slower driving.</li>
+  <li>If a line disappears in glare or a sharp turn, the robot remembers where it was and keeps going.</li></ul>`},
+ {id:'son',name:'Sonar Zone',badge:'Sensors',f:.40,html:`<h3>Obstacle stop</h3><p class="lead">Obstacles always win. The ultrasonic sensor has top priority over everything else.</p>
+  <div class="facts"><div><b>10×/s</b><span>sonar readings</span></div><div><b>40 cm</b><span>start slowing</span></div><div><b>20 cm</b><span>full stop</span></div></div>
+  <ul><li>The sensor runs in its own <b>thread</b> so it never waits on the camera.</li>
+  <li>It uses the <b>median of the last 5 readings</b>, so one bad echo can't slam the brakes.</li>
+  <li>It needs <b>3 close readings in a row</b> before stopping, then resets lane tracking cleanly when the path clears.</li></ul>`},
+ {id:'sig',name:'Signal',badge:'Decision logic',f:.58,html:`<h3>Traffic lights</h3><p class="lead">Red means stop, yellow caps the speed, green means go.</p>
+  <ul><li>HSV colour masks look for red, yellow and green in <b>one small region</b> of the frame, so background colours don't fool it.</li>
+  <li>The control loop checks in strict order: <b>obstacle, then red light, then lane following</b>, slowing for yellow or a nearby obstacle.</li>
+  <li>This priority system is how three separate features became one predictable driver.</li></ul>
+  <pre># highest priority first
+if obstacle_close: stop()
+elif light == "red": stop()
+else: follow_lane(speed_cap)</pre>`},
+ {id:'dbg',name:'Debug Bay',badge:'Problem solving',f:.70,html:`<h3>What broke, and the fixes</h3><p class="lead">It took about 6 test runs just to find the real causes, and more than 10 in total.</p>
+  <div class="fx"><div><b>Lane lines kept vanishing</b>Loosened thresholds so lighting mattered less, and smoothed steering to stop overcorrecting.</div>
+  <div><b>Stuck after stopping for an obstacle</b>Made lane tracking reset cleanly whenever the robot starts moving again.</div>
+  <div><b>Background colours looked like a light</b>Narrowed the colour ranges and searched only where the light appears.</div></div>
+  <div class="facts"><div><b>Runs 1–6</b><span>diagnosing drift and false reads</span></div><div><b>Mid</b><span>lane and obstacle fixed</span></div><div><b>Later</b><span>all 3 behaviours reliable</span></div></div>`},
+ {id:'code',name:'Code Vault',badge:'Python',f:.83,html:`<h3>The code</h3><p class="lead">1,591 lines of Python, built one skill at a time and kept as separate programs so each problem could be debugged alone.</p>
+  <div class="files">${[['lane_detection.py',285],['obstacle_avoidance.py',208],['traffic_light.py',228],['lane_and_obstacle.py',371],['main.py',499]].map(([f,n],i)=>`<a href="${GH}src/${f}" rel="noopener"><code>${i+1}. ${f}</code><span>${n} lines</span></a>`).join('')}</div>
+  <a class="btn" href="${GH}Hiwonder%20TurboPi%20Report.pdf" rel="noopener">Read the 13-page project report</a>`},
+ {id:'hq',name:'HQ',badge:'Contact',f:.94,html:`<h3>Recruit Adit</h3><p class="lead">Robotics builder who learns by doing: hardware assembly, Python and OpenCV, control logic and patient testing.</p>
+  <div class="chips"><span>Python</span><span>OpenCV</span><span>PD control</span><span>Sensor filtering</span><span>Multithreading</span><span>Raspberry Pi</span><span>Git</span><span>Technical writing</span></div>
+  <div class="links"><div class="lk"><div><span>Email</span><b id="mail">adit.phanse@gmail.com</b></div><button class="btn" type="button" id="copyMail">Copy</button></div>
+  <a class="lk" href="https://github.com/aditphanse" rel="noopener"><div><span>GitHub</span><b>github.com/aditphanse</b></div></a>
+  <a class="lk" href="https://www.linkedin.com/in/aditphanse" rel="noopener"><div><span>LinkedIn</span><b>linkedin.com/in/aditphanse</b></div></a></div>`}
+];
+
+const got=new Set();
+let modalOpen=false,current=-1;
+function renderHud(){
+  $('badges').innerHTML=ST.map((s,i)=>`<button type="button" class="badge${got.has(i)?' got':''}" data-i="${i}"><b>${i+1}</b>${got.has(i)?s.badge:s.name}</button>`).join('');
+  $('xpN').textContent=got.size*100;
+  $('lvN').textContent=got.size+' / 7 levels';
+  $('xpBar').style.width=(got.size/7*100)+'%';
+}
+$('badges').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)openSt(+b.dataset.i)});
+const sfx=window.GameAudio?GameAudio.createAudio():{started:false,start(){},setMuted(){},muted:()=>false,update(){},horn(){},chime(){},gainValue:()=>null};
+let sfxMuted=false,hornT=18;
+addEventListener('pointerdown',()=>{sfx.start();sfx.setMuted(sfxMuted)});
+addEventListener('keydown',()=>{sfx.start();sfx.setMuted(sfxMuted)});
+$('mute').addEventListener('click',()=>{sfxMuted=!sfxMuted;sfx.start();sfx.setMuted(sfxMuted);$('mute').textContent=sfxMuted?'Muted':'Sound on';$('mute').setAttribute('aria-pressed',sfxMuted)});
+function openSt(i){
+  const s=ST[i],first=!got.has(i);
+  if(first)sfx.chime();
+  got.add(i);current=i;renderHud();
+  $('mKick').textContent=`LEVEL ${i+1} · ${s.name.toUpperCase()}`;
+  $('mBody').innerHTML=s.html;
+  $('mBody').querySelector('h3').id='mTitle';
+  $('mXp').textContent=first?`+100 XP · BADGE: ${s.badge.toUpperCase()}`:`BADGE: ${s.badge.toUpperCase()}`;
+  $('mGo').textContent=got.size===7?'See summary':'Keep driving';
+  const cm=$('copyMail');if(cm)cm.addEventListener('click',()=>copy(cm,$('mail').textContent));
+  $('modal').classList.add('on');modalOpen=true;$('mClose').focus();
+}
+function summary(){
+  current=-2;
+  $('mKick').textContent=got.size===7?'MISSION COMPLETE':'CHARACTER SHEET';
+  $('mBody').innerHTML=`<h3 id="mTitle">Adit Phanse</h3><p class="lead">Class: robotics builder. Main quest: a Hiwonder TurboPi that follows lanes, stops for obstacles and obeys traffic lights on its own.</p>${IMG}
+  <div class="facts"><div><b>3</b><span>autonomous behaviours</span></div><div><b>1,591</b><span>lines of Python</span></div><div><b>10+</b><span>test runs</span></div><div><b>13</b><span>page build report</span></div></div>
+  <ul><li><b>Built:</b> assembled the robot: chassis, motors, camera, sensor and wiring.</li><li><b>Coded:</b> lane following with OpenCV and PD steering, filtered sonar stops, colour-based traffic light detection, and a priority loop joining all three.</li><li><b>Debugged:</b> fixed lighting sensitivity, lane recovery after stops and false colour matches through repeated testing.</li></ul>
+  ${ST[6].html.replace('<h3>Recruit Adit</h3>','<h3 style="font-size:22px">Contact</h3>')}`;
+  $('mXp').textContent=got.size+' / 7 LEVELS EXPLORED';
+  $('mGo').textContent='Back to the track';
+  const cm=$('copyMail');if(cm)cm.addEventListener('click',()=>copy(cm,$('mail').textContent));
+  $('modal').classList.add('on');modalOpen=true;$('mClose').focus();
+}
+function closeM(){
+  if(!modalOpen)return;
+  const done=current>=0&&got.size===7&&$('mGo').textContent==='See summary';
+  $('modal').classList.remove('on');modalOpen=false;
+  if(done)setTimeout(summary,150);
+}
+$('mClose').addEventListener('click',closeM);
+$('mGo').addEventListener('click',closeM);
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});
+$('skipBtn').addEventListener('click',()=>{$('intro').style.display='none';started=true;summary()});
+async function copy(b,t){try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){b.textContent='Select it'}setTimeout(()=>b.textContent='Copy',1800)}
+
+let tT;
+const toastLog=[];
+function toast(t){toastLog.push(t);if(toastLog.length>60)toastLog.shift();const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* ---------- world (3D) ---------- */
+const cv=$('cv');
+const W=1000,H=620,ROAD=74;
+let P=[],L=0;
+function build(){Track.buildTrack(Track.CTRL,3).forEach(p=>P.push(p));L=P.length;}
+build();
+const at=f=>P[((Math.round(f*L)%L)+L)%L];
+const nrm=(p,off)=>({x:p.x-Math.sin(p.a)*off,y:p.y+Math.cos(p.a)*off});
+const LIGHT_F=.55,OBST_F=.35;
+let light='green',lightT=0,obst=true,obstT=0;
+const car={x:0,y:0,h:0,v:0,s:0,spin:0};
+let mode='manual',started=false,camMode='chase';
+const keys={up:0,down:0,left:0,right:0};
+function placeAtStart(){const p=at(0);car.x=p.x;car.y=p.y;car.h=p.a;car.v=0;car.s=0}
+function nearestIdx(x,y){let bi=0,bd=1e9;for(let k=0;k<L;k+=2){const d=(P[k].x-x)**2+(P[k].y-y)**2;if(d<bd){bd=d;bi=k}}return[bi,Math.sqrt(bd)]}
+const MK={};
+function marker(s){const i=((Math.round(s.f*L)%L)+L)%L;return MK[i]||(MK[i]=Track.safeSide(P,i,86,ROAD))}
+
+/* scene */
+const T=THREE;
+const renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.outputEncoding=T.sRGBEncoding;
+const scene=new T.Scene();
+scene.fog=new T.Fog('#3b2a45',900,2600);
+const camera=new T.PerspectiveCamera(50,16/10,1,4000);
+const hemi=new T.HemisphereLight('#dfe6ff','#2a2620',.75);scene.add(hemi);
+const sun=new T.DirectionalLight('#fff3dc',1.25);
+sun.position.set(W/2+260,620,H/2-320);sun.target.position.set(W/2,0,H/2);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:100,far:1600});
+scene.add(sun,sun.target);
+const city=window.addMumbaiScenery?addMumbaiScenery(T,scene,{W,H}):null;
+window.__tq={scene,renderer,camera};
+
+const lin=c=>new T.Color(c).convertSRGBToLinear();
+const M=(c,o={})=>{if(o.emissive)o.emissive=lin(o.emissive);return new T.MeshStandardMaterial(Object.assign({roughness:.75,metalness:.05},o,{color:lin(c)}))};
+// ground
+const ground=new T.Mesh(new T.PlaneGeometry(8000,8000),M('#1a1620',{roughness:1}));ground.name='floor';
+ground.rotation.x=-Math.PI/2;ground.position.set(W/2,0,H/2);ground.receiveShadow=true;scene.add(ground);
+const grid=new T.GridHelper(2600,108,'#2a2230','#221c29');grid.position.set(W/2,.3,H/2);scene.add(grid);
+// table/inner pad
+const pad=new T.Mesh(new T.BoxGeometry(W-60,8,H-60),M('#1a1d22',{roughness:.95}));
+pad.position.set(W/2,-3.5,H/2);pad.receiveShadow=true;scene.add(pad);
+
+function ribbon(o1,o2,y,mat){
+  const pos=[],idx=[];
+  P.forEach(p=>{const a=nrm(p,o1),b=nrm(p,o2);pos.push(a.x,y,a.y,b.x,y,b.y)});
+  for(let k=0;k<L;k++){const i=k*2,j=((k+1)%L)*2;idx.push(i,j,i+1,i+1,j,j+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=new T.Mesh(g,mat);m.material.side=T.DoubleSide;m.receiveShadow=true;scene.add(m);return m;
+}
+ribbon(-ROAD/2,ROAD/2,1.2,M('#2e3136',{roughness:.9}));
+ribbon(-ROAD/2+2,-ROAD/2+8,1.6,M('#f4f4f0',{roughness:.6}));
+ribbon(ROAD/2-8,ROAD/2-2,1.6,M('#f4f4f0',{roughness:.6}));
+{ // centre dashes
+  const g=new T.BoxGeometry(12,.4,2.2),m=M('#c99a1a',{roughness:.6});
+  const n=Math.floor(L/9),im=new T.InstancedMesh(g,m,n),d=new T.Object3D();
+  for(let i=0;i<n;i++){const p=P[i*9];d.position.set(p.x,1.5,p.y);d.rotation.set(0,-p.a,0);d.updateMatrix();im.setMatrixAt(i,d.matrix)}
+  scene.add(im);
+}
+{ // start line
+  const c=document.createElement('canvas');c.width=16;c.height=96;const x=c.getContext('2d');
+  for(let i=0;i<12;i++)for(let j=0;j<2;j++){x.fillStyle=(i+j)%2?'#fff':'#111';x.fillRect(j*8,i*8,8,8)}
+  const tx=new T.CanvasTexture(c);tx.magFilter=T.NearestFilter;
+  const p=at(0),m=new T.Mesh(new T.PlaneGeometry(14,ROAD-10),new T.MeshStandardMaterial({map:tx,roughness:.7}));
+  m.rotation.x=-Math.PI/2;const gw=new T.Group();gw.add(m);gw.position.set(p.x,1.7,p.y);gw.rotation.y=-p.a;scene.add(gw);
+}
+// sprite text helper
+function label(draw,w,h,sc){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;tx.anisotropy=4;
+  const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
+  sp.scale.set(w*sc,h*sc,1);
+  sp.redraw=(...a)=>{const x=c.getContext('2d');x.clearRect(0,0,w,h);draw(x,w,h,...a);tx.needsUpdate=true};
+  sp.redraw();return sp;
+}
+function pill(x,w,h,txt,fg,bg){x.font='700 40px Inter, sans-serif';const tw=Math.min(w-8,x.measureText(txt).width+44);x.fillStyle=bg;x.beginPath();x.roundRect((w-tw)/2,4,tw,h-8,(h-8)/2);x.fill();x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+2)}
+// centre title on the floor
+{
+  const c=document.createElement('canvas');c.width=1024;c.height=256;const x=c.getContext('2d');
+  const tx=new T.CanvasTexture(c);
+  const paint=()=>{x.clearRect(0,0,1024,256);x.fillStyle='#343944';x.textAlign='center';x.font='64px "Press Start 2P", monospace';x.fillText('TURBOPI',512,110);x.fillText('TEST TRACK',512,200);tx.needsUpdate=true};
+  paint();document.fonts?.ready.then(paint);
+  const m=new T.Mesh(new T.PlaneGeometry(230,58),new T.MeshBasicMaterial({map:tx,transparent:true}));
+  m.rotation.x=-Math.PI/2;m.position.set(740,1,320);scene.add(m);
+}
+// stations
+const clickables=[];
+const SM=ST.map((s,i)=>{
+  const m=marker(s),g=new T.Group();g.position.set(m.x,0,m.y);
+  const base=new T.Mesh(new T.CylinderGeometry(26,30,12,40),M('#15171b',{roughness:.5,metalness:.3}));base.position.y=6;base.castShadow=base.receiveShadow=true;
+  const top=new T.Mesh(new T.CylinderGeometry(22,22,3,40),M('#ffc21f',{emissive:'#ffc21f',emissiveIntensity:.25}));top.position.y=13.5;
+  const ring=new T.Mesh(new T.TorusGeometry(30,1.6,8,48),new T.MeshBasicMaterial({color:'#ffc21f',transparent:true,opacity:.7}));ring.rotation.x=-Math.PI/2;ring.position.y=2;
+  const num=label((x,w,h,done)=>{x.fillStyle=done?'#ffc21f':'#111';x.strokeStyle='#ffc21f';x.lineWidth=10;x.beginPath();x.arc(w/2,h/2,w/2-8,0,7);x.fill();x.stroke();x.fillStyle=done?'#111':'#ffc21f';x.font='56px "Press Start 2P", monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(done?'✓':String(i+1),w/2+3,h/2+4)},128,128,.26);
+  num.position.y=44;
+  const nm=label((x,w,h)=>pill(x,w,h,s.name,'#f2f3f5','rgba(12,13,16,.86)'),384,72,.26);
+  nm.position.y=74;
+  g.add(base,top,ring,num,nm);scene.add(g);
+  [base,top].forEach(o=>{o.userData.st=i;clickables.push(o)});
+  num.userData.st=i;nm.userData.st=i;clickables.push(num,nm);
+  const p=at(s.f),dash=new T.Mesh(new T.BoxGeometry(Math.hypot(m.x-p.x,m.y-p.y)-ROAD/2-26,.6,3),M('#5a606b'));
+  { const dx=m.x-p.x,dy=m.y-p.y,dl=Math.hypot(dx,dy),ex=p.x+dx/dl*ROAD/2,ey=p.y+dy/dl*ROAD/2;dash.position.set((m.x+ex)/2,1,(m.y+ey)/2);dash.rotation.y=-Math.atan2(dy,dx);scene.add(dash); }
+  return{g,ring,num,top,dash};
+});
+function syncStations(){SM.forEach((o,i)=>{const d=got.has(i);o.num.redraw(d);o.dash.material.color.set(d?'#ffc21f':'#5a606b');o.ring.visible=!d})}
+// traffic light
+let lightHousing=null,lastSonar=null;
+const LP=at(LIGHT_F),LO=Track.safeSide(P,((Math.round(LIGHT_F*L)%L)+L)%L,ROAD/2+22,ROAD);
+const lampM={};
+{
+  const g=new T.Group();g.position.set(LO.x,0,LO.y);g.rotation.y=-LP.a+(LO.side<0?Math.PI:0);
+  const pole=new T.Mesh(new T.CylinderGeometry(3,3,70,12),M('#2a2d33',{metalness:.5}));pole.position.y=35;pole.castShadow=true;
+  const arm=new T.Mesh(new T.BoxGeometry(4,4,36),M('#2a2d33',{metalness:.5}));arm.position.set(0,68,-16);
+  const box=new T.Mesh(new T.BoxGeometry(18,56,18),M('#0b0b0d',{roughness:.4}));box.position.set(0,88,-30);box.castShadow=true;lightHousing=box;
+  g.add(pole,arm,box);
+  [['red',18,'#ff4d3d'],['yellow',0,'#ffc21f'],['green',-18,'#2fd27c']].forEach(([c,dy,col])=>{
+    const m=new T.Mesh(new T.SphereGeometry(6.5,20,14),new T.MeshStandardMaterial({color:'#25272c',emissive:col,emissiveIntensity:0}));
+    m.position.set(-9,88+dy,-30);g.add(m);lampM[c]=m;
+    const m2=m.clone();m2.material=m.material;m2.position.x=9;g.add(m2);
+  });
+  scene.add(g);
+  const sl=new T.Mesh(new T.BoxGeometry(6,.5,ROAD-10),M('#f4f4f0'));const p=at(LIGHT_F-14/L);
+  sl.position.set(p.x,1.7,p.y);sl.rotation.y=-p.a;scene.add(sl);
+}
+const lightGlow=new T.PointLight('#2fd27c',0,160,2);lightGlow.position.set(LO.x,90,LO.y);scene.add(lightGlow);
+// obstacle
+const OP=at(OBST_F);
+const box=new T.Group();
+{
+  const b=new T.Mesh(new T.BoxGeometry(40,34,50),M('#a57c4c',{roughness:.95}));b.position.y=17;b.castShadow=b.receiveShadow=true;
+  const tape=new T.Mesh(new T.BoxGeometry(41,.6,10),M('#d8c39a'));tape.position.y=34.3;
+  box.add(b,tape);box.position.set(OP.x,1.5,OP.y);box.rotation.y=-OP.a;scene.add(box);
+  b.userData.obst=1;tape.userData.obst=1;clickables.push(b,tape);
+}
+const BP=window.BoxPhysics,bx=BP.createBox({x:OP.x,z:OP.y,a:OP.a});box.rotation.order='YXZ';
+const OBSTACLES=ST.map(s=>{const m=marker(s);return{x:m.x,z:m.y,r:30}}).concat([{x:LO.x,z:LO.y,r:6}]);
+let offT=0,wasIn=true;
+function boxAhead(){if(!obst)return 1e9;const[i,d]=nearestIdx(bx.x,bx.z);if(d>40)return 1e9;const a=((i-car.s)%L+L)%L;return a>L/2?1e9:a*3}
+const youLbl=label((x,w,h)=>pill(x,w,h,'Your taxi','#111','#ffffff'),320,72,.2);youLbl.visible=false;scene.add(youLbl);
+const tapLbl=label((x,w,h)=>pill(x,w,h,'Tap to clear','#111','#ffc21f'),320,72,.2);
+tapLbl.position.set(OP.x,62,OP.y);tapLbl.userData.obst=1;clickables.push(tapLbl);scene.add(tapLbl);
+// robot
+const bot=new T.Group(),RB=Models.buildRobot(T,M),wheels=RB.wheels;bot.add(RB.group);
+const beam=new T.Mesh(new T.ConeGeometry(26,110,24,1,true),new T.MeshBasicMaterial({color:'#ffc21f',transparent:true,opacity:.1,depthWrite:false,side:T.DoubleSide}));
+beam.rotation.z=Math.PI/2;beam.position.set(84,21,0);bot.add(beam);
+scene.add(bot);
+
+/* traffic: Mumbai kaali-peeli taxis and a BEST bus */
+const TR=window.Traffic,vehicles=[],vehMeshes=[],vehModels=[];
+function addVehicle(kind,idx,opts){const v=TR.createVehicle(kind,P,idx);Object.assign(v,opts||{});vehicles.push(v);const md=kind==='bus'?Models.buildBus(T,M):Models.buildTaxi(T,M);scene.add(md.group);vehModels.push(md);vehMeshes.push(md.group);return v}
+addVehicle('taxi',50,{cruise:80});
+addVehicle('bus',Math.round(L/2),{cruise:70});
+const ptaxi=addVehicle('taxi',Math.round(L*0.8),{player:true,cruise:120});
+let controlled='robot',taxiMode='manual';
+const curMode=()=>controlled==='taxi'?taxiMode:mode;
+function driveManual(V,dt,top){V.v+=(keys.up?260:0)*dt;if(keys.down)V.v-=300*dt;V.v*=Math.pow(.35,dt);const off=TR.nearest(P,V.x,V.y).d>ROAD/2+6;V.v=Math.max(-90,Math.min(off?90:top,V.v));const steer=(keys.right-keys.left)*2.6*Math.min(1,Math.abs(V.v)/60+.3);V.h+=steer*dt*(V.v<0?-1:1);V.x=Math.max(16,Math.min(W-16,V.x+Math.cos(V.h)*V.v*dt));V.y=Math.max(16,Math.min(H-16,V.y+Math.sin(V.h)*V.v*dt));V.s=TR.nearest(P,V.x,V.y).i}
+let lightPinned=false,lastSt='none';const msgT={};
+function carAheadState(gap,v){if(gap>=200)return'none';if(v<1&&gap<116)return'stopped';if(gap<116)return'slowing';return'following'}
+
+/* resize */
+function resize(){
+  const w=$('stage').clientWidth,h=Math.round(w<640?Math.min(w*1.55,innerHeight*.8):Math.min(w*.62,innerHeight-150));
+  renderer.setSize(w,Math.max(300,h),true);camera.aspect=w/Math.max(300,h);camera.updateProjectionMatrix();
+}
+const ro=new ResizeObserver(resize);ro.observe($('stage'));resize();
+
+/* modes */
+function refreshModeBtns(){const m=curMode();$('mManual').setAttribute('aria-pressed',m==='manual');$('mAuto').setAttribute('aria-pressed',m==='auto');$('vRobot').setAttribute('aria-pressed',controlled==='robot');$('vTaxi').setAttribute('aria-pressed',controlled==='taxi')}
+function setControlled(v){
+  if(v===controlled)return;controlled=v;
+  if(v==='taxi'){
+    if(mode!=='auto'){mode='auto';const[i]=nearestIdx(car.x,car.y);car.s=i}
+    const ti=(Math.round(car.s)+60)%L,p=P[ti];ptaxi.x=p.x;ptaxi.y=p.y;ptaxi.h=p.a;ptaxi.v=0;taxiMode='manual';
+    // AI traffic between the robot and the new taxi spot moves on ahead, so the player's taxi is the car directly in front
+    vehicles.forEach((V,k)=>{if(V.player)return;const a=((TR.nearest(P,V.x,V.y).i-Math.round(car.s))%L+L)%L;if(a<110){const q=P[(ti+50+k*30)%L];V.x=q.x;V.y=q.y;V.h=q.a}});
+    ST.forEach((st,i)=>{const q=at(st.f);if(Math.hypot(q.x-p.x,q.y-p.y)<70)lastHit.add(i)}); // arriving on a station must not pop its level
+    toast("You're driving the taxi. Brake in front of Adit's robot and watch it react.");
+  }else toast('Back to the robot.');
+  refreshModeBtns();
+}
+$('vRobot').addEventListener('click',()=>{if(!started){$('intro').style.display='none';started=true}setControlled('robot')});
+$('vTaxi').addEventListener('click',()=>{if(!started){$('intro').style.display='none';started=true}setControlled('taxi')});
+function setMode(m){
+  if(controlled==='taxi'){taxiMode=m;refreshModeBtns();toast(m==='auto'?"Taxi autopilot on: it drives itself and Adit's robot follows.":"You drive the taxi: arrows or WASD.");return}
+  mode=m;refreshModeBtns();
+  if(m==='auto'){const[i]=nearestIdx(car.x,car.y);car.s=i;toast('Autopilot on: running Adit\'s lane, sonar and light logic')}
+  else toast('You drive: arrows or WASD');
+}
+function setCam(m){camMode=m;$('mCam').setAttribute('aria-pressed',m==='map');$('mCam').textContent=m==='map'?'Chase cam':'Map view'}
+$('mManual').addEventListener('click',()=>setMode('manual'));
+$('mAuto').addEventListener('click',()=>setMode('auto'));
+$('mCam').addEventListener('click',()=>setCam(camMode==='map'?'chase':'map'));
+$('goManual').addEventListener('click',()=>{$('intro').style.display='none';started=true;setMode('manual')});
+$('goAuto').addEventListener('click',()=>{$('intro').style.display='none';started=true;setMode('auto')});
+const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&modalOpen){closeM();return}
+  if(modalOpen||!started)return;
+  if(KM[e.code]){keys[KM[e.code]]=1;e.preventDefault();if(curMode()==='auto')setMode('manual')}
+  if(e.code==='KeyP')setMode(curMode()==='auto'?'manual':'auto');
+  if(e.code==='KeyC')setCam(camMode==='map'?'chase':'map');
+});
+addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=0});
+document.querySelectorAll('.pad button').forEach(b=>{
+  const k=b.dataset.k;
+  const on=e=>{e.preventDefault();keys[k]=1;b.classList.add('dn');if(curMode()==='auto')setMode('manual')};
+  const off=()=>{keys[k]=0;b.classList.remove('dn')};
+  b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,off));
+});
+const ray=new T.Raycaster(),ptr=new T.Vector2();
+cv.addEventListener('click',e=>{
+  if(!started||modalOpen)return;
+  const r=cv.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ptr,camera);
+  const hit=ray.intersectObjects(clickables,false).find(h=>h.object.visible&&(h.object.userData.obst?box.visible:true));
+  if(!hit)return;
+  const u=hit.object.userData;
+  if(u.obst&&obst){obst=false;obstT=0;BP.resetBox(bx);toast('Path cleared. The robot resets lane tracking and drives on.')}
+  else if(u.st!=null)openSt(u.st);
+});
+
+/* update */
+const warned={};
+const lastHit=new Set();
+function update(dt){
+  if(!lightPinned){lightT+=dt;
+  const dur={green:5,yellow:1.6,red:3.4}[light];
+  if(lightT>dur){lightT=0;light={green:'yellow',yellow:'red',red:'green'}[light]}}
+  const lightIdx=Math.round(LIGHT_F*L-14);
+  { const rp={x:car.x,y:car.y,r:30},bp=obst?{x:bx.x,y:bx.z,r:28}:null;
+    vehicles.forEach(V=>{
+      if(V.parked){V.x=-3000;V.y=-3000;V.v=0;return}
+      const others=vehicles.filter(o=>o!==V).concat([rp]);if(bp)others.push(bp);
+      if(V.player&&controlled==='taxi'&&taxiMode==='manual')driveManual(V,dt,240);
+      else TR.aiStep(V,dt,{P,others,light,lightIdx,rng:Math.random});
+      const g=TR.gapAhead(P,V,others);
+      if(bp&&g.who===bp&&V.v<1){V.blockedT+=dt;if(V.blockedT>8){obst=false;obstT=0;BP.resetBox(bx);V.blockedT=0;toast('Traffic jam cleared: the box was moved off the road.')}}else V.blockedT=0;
+      if(obst)BP.collideRobot(bx,V);
+    }); }
+  const vg=TR.gapAhead(P,{x:car.x,y:car.y,s:Math.round(car.s)},vehicles);
+  const farFromHome=Math.hypot(OP.x-car.x,OP.y-car.y)>220;
+  if(!obst){obstT+=dt;if(obstT>18&&farFromHome){obst=true;BP.resetBox(bx);offT=0;wasIn=true}}
+  else{
+    BP.stepBox(bx,dt,OBSTACLES);
+    const inLane=nearestIdx(bx.x,bx.z)[1]<=40;
+    if(!inLane){offT+=dt;if(wasIn&&!warned.clear){warned.clear=1;toast('Path clear: box knocked off the track.');setTimeout(()=>warned.clear=0,4000)}}else offT=0;
+    wasIn=inLane;
+    const out=bx.x<-100||bx.x>1100||bx.z<-100||bx.z>720;
+    if((out||offT>18)&&farFromHome){BP.resetBox(bx);offT=0;wasIn=true}
+  }
+  let sonar=obst?Math.max(0,(Math.hypot(bx.x-car.x,bx.z-car.y)-52)/1.6):999;lastSonar=sonar>150?null:sonar;
+  if(mode==='auto'){
+    const ahead=s=>((s-car.s)%L+L)%L;
+    const k=Math.round(car.s),a1=P[k%L].a,a2=P[(k+30)%L].a;
+    const turn=Math.abs(Math.atan2(Math.sin(a2-a1),Math.cos(a2-a1)));
+    let target=Math.max(55,110-turn*90);
+    const dO=Math.min(boxAhead(),vg.dist);
+    if(dO<116)target=Math.min(target,Math.max(0,(dO-84)/32*60+20));
+    if(dO<=86)target=0;
+    const dL=ahead(LIGHT_F*L-14)*3;
+    if(light==='red'&&dL<70)target=0;
+    if(light==='yellow'&&dL<160)target=Math.min(target,40);
+    const step=240*dt;
+    car.v+=Math.max(-step*2,Math.min(step,target-car.v));
+    if(target===0&&car.v>0&&(dO<=86||(light==='red'&&dL<70)))car.v=Math.max(0,car.v-500*dt);
+    car.s=(car.s+car.v*dt/3)%L;
+    const p=P[Math.floor(car.s)%L];car.x=p.x;car.y=p.y;
+    const da=Math.atan2(Math.sin(p.a-car.h),Math.cos(p.a-car.h));car.h+=da*Math.min(1,dt*10);
+    if(obst&&dO<=86&&car.v<1&&!warned.auto){warned.auto=1;toast('Sonar: obstacle at 20 cm, robot stopped. Tap the box to clear the path.')}
+    if(dO>120)warned.auto=0;
+  }else{
+    car.v+=(keys.up?260:0)*dt;
+    if(keys.down)car.v-=300*dt;
+    car.v*=Math.pow(.35,dt);
+    const[ni,nd]=nearestIdx(car.x,car.y);car.s=ni;
+    const off=nd>ROAD/2+6;
+    car.v=Math.max(-90,Math.min(off?70:230,car.v));
+    if(off&&Math.abs(car.v)>40&&!warned.off){warned.off=1;toast('Off the tape! Adit\'s lane code would steer back.');setTimeout(()=>warned.off=0,6000)}
+    const steer=(keys.right-keys.left)*2.6*Math.min(1,Math.abs(car.v)/60+.3);
+    car.h+=steer*dt*(car.v<0?-1:1);
+    const nx=car.x+Math.cos(car.h)*car.v*dt,ny=car.y+Math.sin(car.h)*car.v*dt;
+    car.x=Math.max(16,Math.min(W-16,nx));car.y=Math.max(16,Math.min(H-16,ny));
+    if(obst&&BP.collideRobot(bx,car)&&!warned.bonk){warned.bonk=1;toast('Smash! The real robot would have stopped 20 cm before this.');setTimeout(()=>warned.bonk=0,5000)}
+    if(light==='red'&&Math.hypot(LP.x-car.x,LP.y-car.y)<26&&car.v>60&&!warned.red){warned.red=1;toast('You ran a red light! The robot stops here on its own.');setTimeout(()=>warned.red=0,5000)}
+  }
+  const ctl=controlled==='taxi'?ptaxi:car;
+  ST.forEach((s,i)=>{
+    const p=at(s.f),d=Math.hypot(p.x-ctl.x,p.y-ctl.y);
+    if(d<36){if(!lastHit.has(i)){lastHit.add(i);if(!got.has(i)){ctl.v=0;openSt(i)}}}
+    else if(d>70)lastHit.delete(i);
+  });
+  for(let i=0;i<vehicles.length;i++){for(let j=i+1;j<vehicles.length;j++)TR.separate(vehicles[i],vehicles[j]);const rp={x:car.x,y:car.y,r:30};if(TR.separate(vehicles[i],rp)&&mode==='manual'){car.x=rp.x;car.y=rp.y}}
+  const st=carAheadState(vg.dist,car.v);
+  if(mode==='auto'&&st!==lastSt){
+    const now=performance.now()/1000;
+    if(st==='slowing'&&now-(msgT.acc||-99)>20){msgT.acc=now;toast("Like adaptive cruise control: Adit's robot keeps a safe gap to the car ahead.")}
+    if(st==='stopped'){const dl=((lightIdx-Math.round(car.s))%L+L)%L*3; // robot's own distance to the stop line: a red-light queue can be several cars long
+      if(light==='red'&&dl<450){if(now-(msgT.sig||-99)>20){msgT.sig=now;toast('Like a self-driving car at a signal: waiting its turn in the queue.')}}
+      else if(now-(msgT.aeb||-99)>20){msgT.aeb=now;toast('Like automatic emergency braking: stopped 20 cm behind the car in front.')}}
+  }
+  lastSt=st;
+  $('sCar').textContent=st==='none'?'none':Math.max(0,Math.round((vg.dist-52)/1.6))+' cm '+st;
+  { const cv=controlled==='taxi'?ptaxi:car;sfx.update({speed:Math.abs(cv.v)/(controlled==='taxi'?240:230),sonarCm:lastSonar},dt);
+    hornT-=dt;if(hornT<=0){hornT=15+Math.random()*15;const tx=vehicles.find(v=>v.kind==='taxi'&&!v.player&&!v.parked);if(tx&&Math.hypot(tx.x-cv.x,tx.y-cv.y)<300)sfx.horn()} }
+  car.spin+=car.v*dt/9;
+  $('sSpd').textContent=Math.round(Math.abs(car.v)/230*38);
+  $('sSon').textContent=sonar>150?'clear':Math.round(sonar)+' cm';
+  $('sLit').textContent=light;$('sLit').style.color=light==='red'?'var(--red)':light==='yellow'?'var(--yel)':'var(--grn)';
+}
+
+/* night mode */
+let isNight=false,tailBase=.35;
+const headSpot=new T.SpotLight('#fff1cc',0,420,0.55,0.5,1.2);scene.add(headSpot,headSpot.target);
+function setNight(on){
+  isNight=on;hemi.intensity=on?.28:.75;sun.intensity=on?.22:1.25;sun.color.set(on?'#9fb4ff':'#fff3dc');scene.fog.color.set(on?'#0b0a18':'#3b2a45');
+  if(city&&city.setNight)city.setNight(on);
+  vehModels.forEach(md=>md.head.forEach(h=>h.material.emissiveIntensity=on?2.2:.5));tailBase=on?.9:.35;
+  RB.led.material.emissiveIntensity=on?2.5:.2;headSpot.intensity=on?2.2:0;
+  $('night').setAttribute('aria-pressed',on);$('night').textContent=on?'Day':'Night';
+}
+$('night').addEventListener('click',()=>setNight(!isNight));
+/* render */
+const camV=window.CamView?CamView.createCamView(T,renderer,scene,$('stage')):null,lhV=new T.Vector3();let camLast=null;
+const camPos=new T.Vector3(W/2,700,H/2+700),camLook=new T.Vector3(W/2,0,H/2),tp=new T.Vector3(),tl=new T.Vector3();
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function render(t,dt){
+  bot.position.set(car.x,0,car.y);bot.rotation.y=-car.h;
+  wheels.forEach(w=>w.rotation.z=-car.spin);
+  if(isNight){const fo=controlled==='taxi'?ptaxi:car,c=Math.cos(fo.h),n=Math.sin(fo.h);headSpot.position.set(fo.x+c*24,18,fo.y+n*24);headSpot.target.position.set(fo.x+c*220,0,fo.y+n*220)}
+  vehicles.forEach((V,i)=>{const m=vehMeshes[i];m.position.set(V.x,0,V.y);m.rotation.y=-V.h;
+    const braking=V.brakeT>0||(V.pv!=null&&V.v<V.pv-0.3);V.pv=V.v;vehModels[i].brake.forEach(b=>b.material.emissiveIntensity=braking?1.8:tailBase)});
+  beam.material.opacity=.06+.06*(still?1:(Math.sin(t/200)+1)/2);
+  box.visible=obst;tapLbl.visible=obst;
+  box.position.set(bx.x,1.5,bx.z);box.rotation.set(bx.tilt,-bx.a,0);tapLbl.position.set(bx.x,62,bx.z);
+  const col={red:'#ff4d3d',yellow:'#ffc21f',green:'#2fd27c'};
+  Object.entries(lampM).forEach(([c,m])=>{m.material.emissiveIntensity=light===c?1.6:0;m.material.color.set(light===c?col[c]:'#25272c')});
+  lightGlow.color.set(col[light]);lightGlow.intensity=1.2;
+  SM.forEach((o,i)=>{if(!got.has(i)&&!still){const k=1+Math.sin(t/300+i)*.08;o.ring.scale.set(k,k,k);o.num.position.y=44+Math.sin(t/400+i)*3}});
+  const fo=controlled==='taxi'?ptaxi:car,cx=Math.cos(fo.h),cz=Math.sin(fo.h);
+  youLbl.visible=controlled==='taxi';youLbl.position.set(ptaxi.x,62,ptaxi.y);
+  if(camMode==='chase'&&started){tp.set(fo.x-cx*150,88,fo.y-cz*150);tl.set(fo.x+cx*90,34,fo.y+cz*90)}
+  else if(camera.aspect<1){tp.set(W/2+300,1150,H/2);tl.set(W/2+20,0,H/2)}
+  else{tp.set(W/2-60,640,H/2+700);tl.set(W/2-80,0,H/2-150)}
+  const k=1-Math.pow(.02,dt);
+  camPos.lerp(tp,k);camLook.lerp(tl,k);
+  camera.position.copy(camPos);camera.lookAt(camLook);
+  renderer.render(scene,camera);
+  if(camV&&started){
+    const s0=Math.round(car.s),lane={left:[],right:[],centre:[]};
+    for(let k=7;k<=40;k+=3){const p=P[(s0+k)%L],l=nrm(p,-(ROAD/2-4)),r=nrm(p,ROAD/2-4);lane.left.push([l.x,1.6,l.y]);lane.right.push([r.x,1.6,r.y]);lane.centre.push([p.x,1.6,p.y])}
+    const pa=P[(s0+15)%L].a,steer=Math.atan2(Math.sin(pa-car.h),Math.cos(pa-car.h));
+    bot.updateMatrixWorld();RB.cameraMount.getWorldPosition(camV.camera.position);
+    const cp=camV.camera.position;camV.camera.lookAt(cp.x+Math.cos(car.h)*100,cp.y-14,cp.z+Math.sin(car.h)*100);
+    lightHousing.getWorldPosition(lhV);
+    camLast=camV.render({lane,steer,light:{color:light,pos:[lhV.x,lhV.y,lhV.z]},sonarCm:lastSonar});
+  }
+}
+
+placeAtStart();renderHud();syncStations();
+Object.assign(window.__tq,{box:bx,car,tapLbl,path:i=>P[((i%L)+L)%L],info:()=>({L,OBST_F,LIGHT_F,obst,stationIdx:ST.map(s=>((Math.round(s.f*L)%L)+L)%L)}),markers:ST.map(s=>{const m=marker(s);return{x:m.x,y:m.y,i:((Math.round(s.f*L)%L)+L)%L,name:s.name}}).concat([{x:LO.x,y:LO.y,i:((Math.round(LIGHT_F*L)%L)+L)%L,name:'light'},{x:OP.x,y:OP.y,i:((Math.round(OBST_F*L)%L)+L)%L,name:'box',exempt:true}]),controlled:()=>controlled,robot:RB,hemi,audio:sfx,cam:camV,camState:()=>camLast,vehModels,vehicles,P,toasts:toastLog,carAheadState,setLightForTest:c=>{light=c;lightPinned=true;lightT=0},clearBox:()=>{obst=false;obstT=-1e9}});
+let lg=-1;
+document.fonts?.ready.then(()=>{SM.forEach(o=>o.num.redraw(false));syncStations();ST.forEach((s,i)=>SM[i].g.children[4].redraw());tapLbl.redraw()});
+$('load').remove();
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(started&&!modalOpen)update(dt);
+  else if(modalOpen)sfx.update({speed:0,sonarCm:null},dt);
+  if(got.size!==lg){lg=got.size;syncStations()}
+  render(t,dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
