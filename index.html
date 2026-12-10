@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adit Phanse</title>
+<meta name="claude:search" content="A dark personal robotics portfolio website featuring a self-driving robot car project. Visitors can click parts of a photo of the robot to learn what each does, play with an interactive simulator of the robot's decision loop, moving sliders for obstacle distance and lane position and switching a traffic light, and see the code, build stages, challenges, test results and hardware. Black and yellow styling like a maker or engineering portfolio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a student engineer's portfolio, hands-on and proud of the details
+   IDEA the robot itself: black anodised chassis and yellow mecanum wheels, plus the taped test track it drives on
+   PICTURE the real TurboPi photo in the hero, then a live top-down track where visitors drive his decision loop
+   COLOUR graphite ground, wheel yellow accent, traffic-light red and green only for the signals
+   TYPE Space Grotesk 700 display + Inter text + JetBrains Mono for code
+   LAYOUT hero: name left, photo right; phone: name, photo, buttons. Simulator: track beside controls, stacked on phone */
+:root{color-scheme:dark;--bg:#0e0f11;--bg2:#15171b;--panel:#1c1f24;--line:#2b2f36;--ink:#f1f2f4;--mute:#a4a9b3;--yel:#ffc21f;--yel2:#e0a800;--red:#ff4d3d;--grn:#2fd27c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,4vw,46px)}
+p{margin:0}
+a{color:inherit}
+img{max-width:100%;display:block}
+.band{padding:clamp(56px,7vw,104px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:15px;cursor:pointer;transition:background .2s,border-color .2s}
+.btn.pri{background:var(--yel);border-color:var(--yel);color:#111}
+.btn.pri:hover{background:var(--yel2)}
+.btn:not(.pri):hover{border-color:var(--mute)}
+:focus-visible{outline:2px solid var(--yel);outline-offset:3px}
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 40px;margin-bottom:36px}
+.sec-head p{color:var(--mute);max-width:52ch;font-size:17px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;padding:10px max(5vw,16px)}
+.logo{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:19px;text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo i{width:14px;height:14px;border-radius:50%;background:var(--yel);box-shadow:inset 0 0 0 4px #111,0 0 0 2px var(--yel)}
+nav ul{display:flex;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
+nav ul a{display:block;padding:10px 12px;border-radius:8px;color:var(--mute);text-decoration:none;font-weight:500;font-size:15px}
+nav ul a:hover{color:var(--ink);background:var(--panel)}
+</style>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="logo" href="#top"><i></i>Adit Phanse</a>
+    <ul>
+      <li><a href="#project">Project</a></li>
+      <li><a href="#sim">Try it</a></li>
+      <li><a href="#code">Code</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<style>
+.hero .wrap{display:grid;gap:clamp(28px,4vw,56px);align-items:center}
+@media(min-width:900px){.hero .wrap{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.hero h1{font-size:clamp(48px,7.5vw,92px)}
+.hero h1 span{display:block;font-size:.42em;color:var(--mute);font-weight:500;margin-top:14px;letter-spacing:-.01em}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:36ch;margin-top:22px}
+.lead b{color:var(--ink);font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.photo{position:relative;border-radius:20px;overflow:hidden;background:#d9d9d7;aspect-ratio:944/848;box-shadow:0 30px 60px -30px #000}
+.photo img{width:100%;height:100%;object-fit:cover}
+.dot{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;padding:0;border:0;border-radius:50%;background:var(--yel);color:#111;font:700 16px/40px "Space Grotesk",sans-serif;text-align:center;box-shadow:0 0 0 4px rgba(17,17,17,.85);cursor:pointer;transition:transform .2s,background .2s}
+.dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--yel);animation:ping 2.4s ease-out infinite;pointer-events:none}
+.dot:hover{transform:scale(1.12)}
+.dot[aria-pressed=true]{background:#fff;transform:scale(1.18);box-shadow:0 0 0 4px #111,0 0 0 7px var(--yel)}
+.dot[aria-pressed=true]::after{animation:none;opacity:0}
+.dot:focus-visible{outline:3px solid #fff;outline-offset:4px}
+@keyframes ping{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
+.hint{position:absolute;left:12px;bottom:12px;padding:6px 12px;border-radius:99px;background:rgba(17,17,17,.82);color:#fff;font-size:13px;font-weight:500}
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+.parts button{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--mute);font:600 13px/1.3 Inter,sans-serif;cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px}
+.parts button b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel);color:var(--yel);font:700 12px/22px "Space Grotesk";text-align:center}
+.parts button:hover{color:var(--ink)}
+.parts button[aria-pressed=true]{border-color:var(--yel);background:#2a2516;color:var(--ink)}
+.parts button[aria-pressed=true] b{background:var(--yel);color:#111}
+.info{margin-top:10px;padding:20px 22px;border-radius:14px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--yel);min-height:190px}
+.info h3{font-size:22px;margin-bottom:4px}
+.info .what{color:var(--yel);font-weight:600;font-size:15px;margin-bottom:12px}
+.info ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px;display:grid;gap:6px}
+.info ul b{color:var(--ink);font-weight:600}
+@media(max-width:600px){.parts{grid-template-columns:repeat(2,minmax(0,1fr))}.dot{width:34px;height:34px;margin:-17px 0 0 -17px;line-height:34px}}
+</style>
+<header class="hero band" id="top">
+  <div class="wrap">
+    <div>
+      <h1>Adit Phanse<span>I build robots that drive themselves.</span></h1>
+      <p class="lead">My TurboPi robot car <b>follows curved lanes, stops for obstacles and obeys traffic lights</b>, all on its own. I assembled it, wrote its Python code, and tuned it through run after run on a taped test track.</p>
+      <div class="cta">
+        <a class="btn pri" href="#sim">Drive its brain</a>
+        <a class="btn" href="turbopi-quest/">Play TurboPi Quest</a>
+        <a class="btn" href="https://github.com/aditphanse/Hiwonder-TurboPi-" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+    <figure style="margin:0">
+      <div class="photo">
+        <img src="turbopi.jpg" alt="Adit's Hiwonder TurboPi robot: a black metal chassis on four yellow mecanum wheels, with a camera on a raised bracket and an ultrasonic sensor at the front" width="944" height="848">
+        <button type="button" class="dot" data-p="0" style="left:10%;top:11%" aria-label="Camera module">1</button>
+        <button type="button" class="dot" data-p="1" style="left:23%;top:51%" aria-label="Ultrasonic distance sensor">2</button>
+        <button type="button" class="dot" data-p="2" style="left:62%;top:46%" aria-label="Raspberry Pi and driver board">3</button>
+        <button type="button" class="dot" data-p="3" style="left:52%;top:74%" aria-label="Mecanum wheels">4</button>
+        <span class="hint">Tap a number to explore the robot</span>
+      </div>
+      <div class="parts" role="group" aria-label="Robot parts">
+        <button type="button" data-p="0"><b>1</b>Camera</button>
+        <button type="button" data-p="1"><b>2</b>Ultrasonic sensor</button>
+        <button type="button" data-p="2"><b>3</b>Pi + driver board</button>
+        <button type="button" data-p="3"><b>4</b>Mecanum wheels</button>
+      </div>
+      <div class="info" id="info" aria-live="polite"></div>
+    </figure>
+  </div>
+</header>
+
+<style>
+.stats{background:var(--yel);color:#111}
+.stats .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px 32px;padding:28px max(5vw,16px)}
+.stats b{display:block;font:700 clamp(32px,4vw,44px)/1 "Space Grotesk",sans-serif;letter-spacing:-.02em}
+.stats span{font-size:14px;font-weight:500}
+</style>
+<section class="stats" aria-label="Project in numbers">
+  <div class="wrap">
+    <div><b>3</b><span>autonomous behaviours</span></div>
+    <div><b>5</b><span>Python programs, built in stages</span></div>
+    <div><b>1,591</b><span>lines of Python on GitHub</span></div>
+    <div><b>10+</b><span>test runs on the track</span></div>
+    <div><b>13</b><span>page design and build report</span></div>
+  </div>
+</section>
+
+<style>
+.proj{display:grid;gap:24px}
+@media(min-width:900px){.proj{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.beh{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.beh svg{width:100%;height:120px;display:block;border-radius:10px;background:var(--bg2)}
+.beh h3{font-size:22px}
+.beh p{color:var(--mute);font-size:15px}
+.beh small{font:500 13px "JetBrains Mono",monospace;color:var(--yel)}
+</style>
+<section class="band" id="project">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>A small self-driving car</h2>
+      <p>I wanted to understand how self-driving cars actually see the road. So I built one at desk scale, with a real camera, real sensors and the same three problems full-size cars face.</p>
+    </div>
+    <div class="proj">
+      <article class="beh">
+        <svg viewBox="0 0 300 120" aria-hidden="true"><path d="M70 120 C90 70 120 40 170 0" stroke="#f1f2f4" stroke-width="5" fill="none"/><path d="M200 120 C210 80 240 40 290 10" stroke="#f1f2f4" stroke-width="5" fill="none"/><path d="M135 120 C150 75 180 40 230 5" stroke="#ffc21f" stroke-width="2.5" stroke-dasharray="6 6" fill="none"/><rect x="118" y="78" width="30" height="40" rx="6" fill="#111" stroke="#ffc21f" stroke-width="2" transform="rotate(22 133 98)"/></svg>
+        <small>lane_detection.py</small>
+        <h3>Lane following</h3>
+        <p>The camera finds the left and right lane lines, works out the lane's centre and steers toward it, even on curves. If a line disappears, the robot remembers where it was.</p>
+      </article>
+      <article class="beh">
+        <svg viewBox="0 0 300 120" aria-hidden="true"><rect x="185" y="38" width="56" height="48" rx="4" fill="#3a3f47"/><rect x="185" y="38" width="56" height="8" rx="3" fill="#565c66"/><g fill="none" stroke="#ffc21f" stroke-width="2.5"><path d="M110 46 q14 16 0 32"/><path d="M128 36 q22 26 0 52" opacity=".7"/><path d="M146 26 q30 36 0 72" opacity=".4"/></g><rect x="40" y="40" width="60" height="44" rx="8" fill="#111" stroke="#ffc21f" stroke-width="2"/><circle cx="96" cy="54" r="5" fill="#ccc"/><circle cx="96" cy="70" r="5" fill="#ccc"/></svg>
+        <small>obstacle_avoidance.py</small>
+        <h3>Obstacle stop</h3>
+        <p>The ultrasonic sensor checks the distance ahead ten times a second. The robot slows when something is within 40 cm and stops at 20 cm, then rejoins its lane once the path is clear.</p>
+      </article>
+      <article class="beh">
+        <svg viewBox="0 0 300 120" aria-hidden="true"><rect x="125" y="8" width="50" height="104" rx="10" fill="#111" stroke="#3a3f47" stroke-width="2"/><circle cx="150" cy="31" r="12" fill="#ff4d3d"/><circle cx="150" cy="60" r="12" fill="#ffc21f"/><circle cx="150" cy="89" r="12" fill="#2fd27c"/><g font-family="Inter" font-size="14" fill="#a4a9b3"><text x="190" y="36">stop</text><text x="190" y="65">slow</text><text x="190" y="94">go</text></g></svg>
+        <small>traffic_light.py</small>
+        <h3>Traffic lights</h3>
+        <p>Colour masks pick out red, yellow and green in the part of the frame where the light should be. Red means stop, yellow caps the speed, green means go.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+#sim{background:var(--bg2);border-block:1px solid var(--line)}
+.sim{display:grid;gap:24px}
+@media(min-width:900px){.sim{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+.track{position:relative;height:440px;border-radius:18px;overflow:hidden;background:#2a2c30;border:1px solid var(--line)}
+.track .tex{position:absolute;inset:0;background-image:radial-gradient(#34373c 1px,transparent 1.5px);background-size:14px 14px}
+.track .tape{position:absolute;top:0;bottom:0;width:8px;background:#f4f4f2;border-radius:2px}
+.track .tick{position:absolute;inset:0 0 0 0;background:repeating-linear-gradient(180deg,transparent 0 46px,rgba(255,255,255,.07) 46px 50px)}
+#car{position:absolute;bottom:42px;left:50%;width:64px;height:84px;margin-left:-32px;transition:transform .25s}
+#obst{position:absolute;left:50%;width:84px;height:48px;margin-left:-42px;border-radius:6px;background:#8b6a43;box-shadow:inset 0 -10px 0 #6f5434,0 8px 0 rgba(0,0,0,.35);transition:top .2s}
+#obst span{position:absolute;left:100%;top:12px;margin-left:10px;white-space:nowrap;font:600 13px "JetBrains Mono",monospace;color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:4px}
+.lamp{position:absolute;right:14px;top:18px;width:38px;padding:6px;border-radius:10px;background:#111;display:grid;gap:6px}
+.lamp i{width:26px;height:26px;border-radius:50%;background:#30333a}
+.lamp i.on.r{background:var(--red);box-shadow:0 0 16px var(--red)}
+.lamp i.on.y{background:var(--yel);box-shadow:0 0 16px var(--yel)}
+.lamp i.on.g{background:var(--grn);box-shadow:0 0 16px var(--grn)}
+.hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.hud div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.hud span{display:block;font-size:13px;color:var(--mute)}
+.hud b{font:700 24px/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
+.ctrl{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:22px;align-content:start}
+.ctrl label,.ctrl .lbl{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px;margin-bottom:8px}
+.ctrl label output{font:600 14px "JetBrains Mono",monospace;color:var(--yel);white-space:nowrap}
+input[type=range]{width:100%;height:44px;background:transparent;-webkit-appearance:none;appearance:none;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#3a3f47}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#3a3f47}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--yel);border:4px solid #111}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--yel);border:4px solid #111}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--yel);background:#2a2516}
+.ladder{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ladder li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);color:var(--mute);font-size:14px}
+.ladder li b{font:700 13px "JetBrains Mono",monospace;color:var(--mute)}
+.ladder li.act{border-color:var(--yel);color:var(--ink);background:#2a2516}
+.ladder li.act b{color:var(--yel)}
+.fine{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.track{height:360px}.hud b{font-size:20px}}
+</style>
+<section class="band" id="sim">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Drive its brain</h2>
+      <p>Change what the robot senses and watch which rule takes control. The speeds and distances are the real values from my main.py.</p>
+    </div>
+    <div class="sim">
+      <div>
+        <div class="hud" aria-live="polite">
+          <div><span>Speed</span><b id="hSpeed">0</b></div>
+          <div><span>Steering</span><b id="hTurn">straight</b></div>
+          <div><span>In control</span><b id="hCtrl" style="font-size:18px">Lane</b></div>
+        </div>
+        <div class="track" id="track">
+          <div class="tex"></div>
+          <div class="tick" id="tick"></div>
+          <div class="tape" style="left:18%"></div>
+          <div class="tape" style="right:18%"></div>
+          <div id="obst"><span id="obstLbl"></span></div>
+          <div class="lamp" aria-hidden="true"><i class="r" id="lr"></i><i class="y" id="ly"></i><i class="g" id="lg"></i></div>
+          <svg id="car" viewBox="0 0 64 84" aria-label="Robot car seen from above">
+            <g fill="#ffc21f" stroke="#111" stroke-width="2"><rect x="1" y="6" width="14" height="24" rx="5"/><rect x="49" y="6" width="14" height="24" rx="5"/><rect x="1" y="54" width="14" height="24" rx="5"/><rect x="49" y="54" width="14" height="24" rx="5"/></g>
+            <g stroke="#111" stroke-width="2.5"><path d="M3 12l10 6M3 20l10 6M51 18l10-6M51 26l10-6M3 66l10-6M3 74l10-6M51 60l10 6M51 68l10 6"/></g>
+            <rect x="12" y="4" width="40" height="76" rx="8" fill="#111" stroke="#3a3f47" stroke-width="2"/>
+            <rect x="20" y="40" width="24" height="28" rx="3" fill="#1f6e4c"/>
+            <rect x="22" y="8" width="20" height="12" rx="3" fill="#3a3f47"/><circle cx="32" cy="14" r="4" fill="#ffc21f"/>
+          </svg>
+        </div>
+      </div>
+      <div class="ctrl">
+        <div>
+          <label for="dist">Obstacle distance <output id="distOut"></output></label>
+          <input id="dist" type="range" min="100" max="700" step="10" value="700">
+        </div>
+        <div>
+          <div class="lbl" id="lightLbl">Traffic light</div>
+          <div class="seg" role="group" aria-labelledby="lightLbl">
+            <button type="button" data-l="none" aria-pressed="true">None</button>
+            <button type="button" data-l="red" aria-pressed="false">Red</button>
+            <button type="button" data-l="yellow" aria-pressed="false">Yellow</button>
+            <button type="button" data-l="green" aria-pressed="false">Green</button>
+          </div>
+        </div>
+        <div>
+          <label for="off">Lane centre in camera <output id="offOut"></output></label>
+          <input id="off" type="range" min="-200" max="200" step="5" value="0">
+        </div>
+        <div>
+          <div class="lbl">Priority, highest first</div>
+          <ol class="ladder">
+            <li id="r1"><b>1</b>Obstacle within 20 cm: stop</li>
+            <li id="r2"><b>2</b>Red light: stop</li>
+            <li id="r3"><b>3</b>Follow lane, slowing for yellow or a near obstacle</li>
+          </ol>
+        </div>
+        <p class="fine">Simplified: the real loop also smooths steering with derivative and curvature terms and needs 3 close sonar readings in a row before stopping.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;counter-reset:s}
+.stg{position:relative;display:flex;flex-direction:column;gap:8px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;text-decoration:none}
+.stg:hover{border-color:var(--yel)}
+.stg code{font:600 14px "JetBrains Mono",monospace;color:var(--yel);overflow-wrap:anywhere}
+.stg p{color:var(--mute);font-size:14px;line-height:1.45}
+.stg .bar{height:6px;border-radius:3px;background:#2f333a;margin-top:auto}
+.stg .bar i{display:block;height:100%;border-radius:3px;background:var(--yel)}
+.stg small{font-size:13px;color:var(--mute)}
+.stg.fin{border-color:var(--yel);background:#2a2516}
+@media(max-width:899px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}.stg.fin{grid-column:1/-1}}
+@media(max-width:480px){.stages{grid-template-columns:minmax(0,1fr)}}
+.codebox{margin-top:36px;display:grid;gap:24px;align-items:start}
+@media(min-width:900px){.codebox{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.codebox h3{font-size:28px;margin-bottom:12px}
+.codebox p{color:var(--mute);margin-bottom:12px}
+.code{position:relative;background:#0a0b0d;border:1px solid var(--line);border-radius:14px}
+.code pre{margin:0;padding:22px;overflow-x:auto;font:14px/1.65 "JetBrains Mono",monospace;color:#d7dae0}
+.code .k{color:var(--yel)}.code .c{color:#6f7682}.code .n{color:#7fc8ff}
+.code button{position:absolute;top:10px;right:10px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer}
+</style>
+<section class="band" id="code">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Built one skill at a time</h2>
+      <p>I kept every stage as its own program, so I could debug one problem at a time before combining them. Each card opens the file on GitHub.</p>
+    </div>
+    <div class="stages" id="stages"></div>
+    <div class="codebox">
+      <div>
+        <h3>How it picks a speed</h3>
+        <p>This is the part of main.py that decides how fast to drive. Sharper turns mean slower driving, and a yellow light or a nearby obstacle caps the speed.</p>
+        <p>Speed changes are also limited to 3 units every 30 ms, so the robot never lurches.</p>
+        <a class="btn" href="https://github.com/aditphanse/Hiwonder-TurboPi-/blob/main/src/main.py" rel="noopener">Read the full file</a>
+      </div>
+      <div class="code">
+        <button type="button" id="copyCode">Copy</button>
+<pre id="snip"><span class="c"># slow down for sharp turns</span>
+speed = <span class="n">int</span>(<span class="n">38</span> - <span class="n">abs</span>(turn) * <span class="n">40</span>)
+speed = <span class="n">max</span>(<span class="n">20</span>, speed)
+
+<span class="c"># slow zone: 20 to 40 cm from an obstacle</span>
+<span class="k">if</span> obstacle_distance_mm &lt; SLOW_DISTANCE_MM:
+    span = SLOW_DISTANCE_MM - STOP_DISTANCE_MM
+    frac = (obstacle_distance_mm - STOP_DISTANCE_MM) / span
+    obstacle_speed_cap = <span class="n">int</span>(<span class="n">20</span> + frac * <span class="n">18</span>)
+
+<span class="c"># yellow light caps the speed too</span>
+<span class="k">if</span> target_color == <span class="n">"yellow"</span>:
+    <span class="k">if</span> obstacle_speed_cap <span class="k">is</span> <span class="n">None</span>:
+        obstacle_speed_cap = YELLOW_SPEED_CAP
+    <span class="k">else</span>:
+        obstacle_speed_cap = <span class="n">min</span>(obstacle_speed_cap, YELLOW_SPEED_CAP)</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#lessons{background:var(--bg2);border-block:1px solid var(--line)}
+.fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.fix{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;display:grid;gap:14px;align-content:start}
+.fix h3{font-size:21px}
+.fix div{font-size:15px;color:var(--mute);padding-left:14px;border-left:3px solid #3a3f47}
+.fix div.ok{border-color:var(--yel);color:var(--ink)}
+.fix div b{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:2px}
+.runs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:40px;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.runs div{padding:22px;background:var(--panel)}
+.runs div+div{border-left:1px solid var(--line)}
+.runs h3{font-size:20px;margin-bottom:6px}
+.runs p{font-size:15px;color:var(--mute)}
+.runs .m{height:8px;border-radius:4px;background:#2f333a;margin:12px 0 14px}
+.runs .m i{display:block;height:100%;border-radius:4px}
+@media(max-width:700px){.runs{grid-template-columns:minmax(0,1fr)}.runs div+div{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<section class="band" id="lessons">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>What broke, and how I fixed it</h2>
+      <p>Most of the work was trial and error. It took about six runs just to find the real causes of the problems.</p>
+    </div>
+    <div class="fixes">
+      <article class="fix">
+        <h3>Lane lines kept vanishing</h3>
+        <div><b>Problem</b>The robot swerved, overcorrected and lost the lane on curves.</div>
+        <div class="ok"><b>Fix</b>Loosened the detection thresholds so lighting changes mattered less, and smoothed the steering so small errors didn't cause sharp turns.</div>
+      </article>
+      <article class="fix">
+        <h3>Stuck after stopping</h3>
+        <div><b>Problem</b>It stopped for obstacles fine, but couldn't find its lane again once the path cleared.</div>
+        <div class="ok"><b>Fix</b>Lane tracking now resets cleanly whenever the robot starts moving again, instead of assuming nothing changed.</div>
+      </article>
+      <article class="fix">
+        <h3>Background looked like a light</h3>
+        <div><b>Problem</b>Red, yellow or green objects behind the traffic light triggered false matches.</div>
+        <div class="ok"><b>Fix</b>Narrowed the colour ranges and only searched the small part of the frame where the light appears.</div>
+      </article>
+    </div>
+    <div class="runs">
+      <div><h3>Runs 1 to 6</h3><div class="m"><i style="width:25%;background:var(--red)"></i></div><p>Lane drift, unreliable obstacle stops and colour detection. Diagnosing root causes.</p></div>
+      <div><h3>Mid testing</h3><div class="m"><i style="width:62%;background:var(--yel)"></i></div><p>Lane tracking and obstacle response improved after tuning. Lights still fooled by lighting.</p></div>
+      <div><h3>Later runs</h3><div class="m"><i style="width:100%;background:var(--grn)"></i></div><p>Reliable lane keeping, clean stop-and-resume, correct response to all three colours.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.about{display:grid;gap:32px}
+@media(min-width:900px){.about{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.about .txt p{font-size:clamp(17px,1.5vw,19px);color:var(--mute);margin-bottom:16px;max-width:60ch}
+.about .txt p:first-of-type{color:var(--ink)}
+.about h2{margin-bottom:24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.chips span{padding:7px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:500}
+.side h3{font-size:20px;margin-bottom:12px}
+.spec{width:100%;border-collapse:collapse;font-size:15px}
+.spec th,.spec td{text-align:left;padding:10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.spec th{color:var(--mute);font-weight:500;width:38%;padding-right:12px}
+.next{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.next li{padding:12px 14px;border-radius:10px;border:1px dashed #4a4f58;color:var(--mute);font-size:15px}
+</style>
+<section class="band" id="about">
+  <div class="wrap about">
+    <div class="txt">
+      <h2>About me</h2>
+      <p>I'm Adit Phanse. I've always been curious about self-driving cars, and I didn't like how they get explained as a black box. "The car sees the road" doesn't tell you anything. So I built a small one to find out how it really works.</p>
+      <p>What I enjoy most is the problem-solving. A setting that worked perfectly in one run would fail in the next because the lighting changed or the camera tilted. Figuring out why, changing one thing and testing again is how this robot went from a kit to something that drives itself.</p>
+      <p>I also wrote up the whole project in a 13-page design and build report covering the design, testing, results and what I'd improve next.</p>
+      <div class="chips" aria-label="Skills">
+        <span>Python</span><span>OpenCV</span><span>HSV colour masking</span><span>Edge detection</span><span>PD steering control</span><span>Sensor filtering</span><span>Multithreading</span><span>Raspberry Pi</span><span>Robot assembly</span><span>Git and GitHub</span><span>Technical writing</span>
+      </div>
+      <a class="btn" href="https://github.com/aditphanse/Hiwonder-TurboPi-/blob/main/Hiwonder%20TurboPi%20Report.pdf" rel="noopener">Read the project report (PDF)</a>
+    </div>
+    <div class="side">
+      <h3>Hardware</h3>
+      <table class="spec">
+        <tr><th>Main computer</th><td>Raspberry Pi 4B</td></tr>
+        <tr><th>Motor control</th><td>STM32-based expansion board, talks to the Pi over serial</td></tr>
+        <tr><th>Drive</th><td>4 DC gear motors on mecanum wheels</td></tr>
+        <tr><th>Sensors</th><td>Camera module, HC-SR04 ultrasonic sensor</td></tr>
+        <tr><th>Power</th><td>7.4 V Li-ion battery pack</td></tr>
+        <tr><th>Software</th><td>Python 3, OpenCV, developed live on the Pi over RealVNC</td></tr>
+      </table>
+      <h3 style="margin-top:32px">Next on the build list</h3>
+      <ul class="next">
+        <li>Steer around obstacles instead of always stopping</li>
+        <li>Detection that adapts to different lighting</li>
+        <li>Stereo camera or LiDAR for better depth sensing</li>
+        <li>Intersections and more than one traffic light</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+#contact{background:var(--yel);color:#111}
+.contact{display:grid;gap:28px;align-items:center}
+@media(min-width:900px){.contact{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.contact h2{font-size:clamp(36px,5vw,58px)}
+.contact p.sub{font-size:18px;margin-top:14px;max-width:40ch}
+.links{display:grid;gap:10px}
+.lk{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px;padding:16px 20px;background:#111;color:var(--ink);border-radius:12px;text-decoration:none}
+.lk:hover{background:#000}
+.lk span{color:var(--mute);font-size:14px}
+.lk b{font-weight:600;overflow-wrap:anywhere}
+.lk button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:0;background:var(--yel);color:#111;cursor:pointer}
+#contact :focus-visible{outline-color:#111}
+footer{padding:24px max(5vw,16px);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px}
+footer a{text-decoration:none}
+footer a:hover{color:var(--ink)}
+</style>
+<section class="band" id="contact">
+  <div class="wrap contact">
+    <div>
+      <h2>Let's build something</h2>
+      <p class="sub">Want to talk robotics, a team project, a competition or an opportunity? I'd love to hear from you.</p>
+    </div>
+    <div class="links">
+      <div class="lk"><div><span>Email</span><br><b id="mail">adit.phanse@gmail.com</b></div><button type="button" id="copy">Copy</button></div>
+      <a class="lk" href="https://github.com/aditphanse" rel="noopener"><div><span>GitHub</span><br><b>github.com/aditphanse</b></div><span>Open</span></a>
+      <a class="lk" href="https://www.linkedin.com/in/aditphanse" rel="noopener"><div><span>LinkedIn</span><br><b>linkedin.com/in/aditphanse</b></div><span>Open</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Adit Phanse</span>
+    <a href="#top">Back to top</a>
+  </div>
+</footer>
+
+<script>
+{
+  const $=id=>document.getElementById(id);
+  const parts=[
+    {t:'Camera module',w:'The robot\'s eyes: it sees the lane lines and the traffic lights.',l:[
+      ['Lane following','Each frame is shrunk to 640 × 480 and searched for the left and right lane lines. The gap between the lane centre and the image centre tells the robot how far to steer.'],
+      ['Traffic lights','The same camera looks for red, yellow and green using HSV colour masks in one small region of the frame.'],
+      ['Mounting','It sits on a raised bracket angled slightly down. Too low and it couldn\'t see turns coming. Too high and the background confused it. Finding the right angle took trial and error.']]},
+    {t:'Ultrasonic distance sensor',w:'It measures how far away the nearest object is, like a bat using echoes.',l:[
+      ['How it works','It sends out a sound pulse you can\'t hear and times the echo. This HC-SR04 sensor is read 10 times a second in its own thread.'],
+      ['Filtering','I take the middle value of the last 5 readings so one bad echo can\'t make the robot slam on the brakes.'],
+      ['Decisions','Under 40 cm the robot slows down. At 20 cm, after 3 close readings in a row, it stops. I mounted it low so it catches short obstacles, and kept motor cables away from it to avoid interference.']]},
+    {t:'Raspberry Pi 4B + driver board',w:'The brain. It runs all my code and tells the motors what to do.',l:[
+      ['Raspberry Pi 4B','Runs my Python and OpenCV programs. The control loop repeats about every 30 ms, checking obstacles, then lights, then the lane.'],
+      ['Expansion board','An STM32-based board handles the low-level motor control and sensor reads, and talks to the Pi over a serial connection.'],
+      ['How I coded it','I wrote and tested everything directly on the Pi through RealVNC, so I could watch the live camera feed with the detected lane lines drawn on it. A 7.4 V Li-ion battery powers it all.']]},
+    {t:'Mecanum wheels',w:'Special wheels that let the robot drive forward, sideways or spin in place.',l:[
+      ['The rollers','Each wheel has small rollers set at an angle around its edge. Spinning the four wheels in different combinations moves the robot in any direction.'],
+      ['Motors','Each wheel has its own DC gear motor, so all four can be controlled separately.'],
+      ['How I used them','My robot mostly drives forward, but the wheels made its steering corrections smoother and more precise when it needed to re-centre in the lane.']]}
+  ];
+  let part=0;
+  function showPart(i){
+    part=i;const q=parts[i];
+    $('info').innerHTML=`<h3>${q.t}</h3><p class="what">${q.w}</p><ul>${q.l.map(([h,x])=>`<li><b>${h}:</b> ${x}</li>`).join('')}</ul>`;
+    document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===i));
+  }
+  document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>showPart(+b.dataset.p)));
+  showPart(0);
+
+  const GH='https://github.com/aditphanse/Hiwonder-TurboPi-/blob/main/src/';
+  const stages=[
+    ['lane_detection.py',285,'Lane following on its own'],
+    ['obstacle_avoidance.py',208,'Sonar distance and stopping'],
+    ['traffic_light.py',228,'Red, yellow and green detection'],
+    ['lane_and_obstacle.py',371,'First two skills combined'],
+    ['main.py',499,'Final version: all three together']
+  ];
+  $('stages').innerHTML=stages.map(([f,n,d],i)=>`<a class="stg${i==4?' fin':''}" href="${GH}${f}" rel="noopener"><small>Stage ${i+1}</small><code>${f}</code><p>${d}</p><div class="bar"><i style="width:${Math.round(n/499*100)}%"></i></div><small>${n} lines</small></a>`).join('');
+
+  const STOP=200,SLOW=400,YCAP=27,DEAD=45,KP=0.0009,KP2=0.0000015,MAXT=0.20;
+  let light='none',shown=0,scroll=0;
+  const dist=$('dist'),off=$('off'),track=$('track');
+  function decide(){
+    const d=+dist.value,raw=+off.value;
+    if(d<=STOP)return{speed:0,turn:0,ctrl:'Obstacle',rung:1};
+    if(light==='red')return{speed:0,turn:0,ctrl:'Red light',rung:2};
+    let e=Math.abs(raw)<DEAD?0:raw-DEAD*Math.sign(raw);
+    let t=-(KP*e+KP2*e*Math.abs(e))*0.7;
+    t=Math.max(-MAXT,Math.min(MAXT,t));
+    let s=Math.max(20,Math.trunc(38-Math.abs(t)*40)),cap=null,why='Lane';
+    if(d<SLOW){cap=Math.trunc(20+(d-STOP)/(SLOW-STOP)*18);why='Lane, near obstacle';}
+    if(light==='yellow'){cap=cap==null?YCAP:Math.min(cap,YCAP);why='Lane, yellow';}
+    if(cap!=null&&cap<s)s=cap;else if(cap!=null)why='Lane';
+    return{speed:s,turn:t,ctrl:why,rung:3};
+  }
+  function render(){
+    const r=decide(),d=+dist.value,raw=+off.value;
+    $('distOut').textContent=d>=700?'clear':(d/10)+' cm';
+    $('offOut').textContent=(raw>0?'+':'')+raw+' px';
+    $('hCtrl').textContent=r.ctrl;
+    $('hTurn').textContent=r.turn===0?'straight':(Math.abs(r.turn)/MAXT*100).toFixed(0)+'% '+(raw>0?'right':'left');
+    ['r1','r2','r3'].forEach((id,i)=>$(id).classList.toggle('act',r.rung===i+1));
+    ['r','y','g'].forEach(c=>$('l'+c).classList.toggle('on',light!=='none'&&light[0]===c));
+    const W=track.clientWidth,H=track.clientHeight,lane=W*0.64;
+    $('car').style.transform=`translateX(${-raw/200*lane*0.3}px) rotate(${(raw>0?1:-1)*Math.abs(r.turn)/MAXT*18}deg)`;
+    const o=$('obst');
+    if(d>=700){o.style.display='none';}else{o.style.display='block';o.style.top=Math.max(8,H-42-84-12-d/600*(H-170))+'px';$('obstLbl').textContent=(d/10)+' cm';}
+    return r;
+  }
+  dist.addEventListener('input',render);off.addEventListener('input',render);
+  document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
+    light=b.dataset.l;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render();
+  }));
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let tgt=render();
+  const ro=new ResizeObserver(()=>{tgt=render()});ro.observe(track);
+  setInterval(()=>{
+    tgt=decide();
+    const dlt=tgt.speed-shown;
+    shown+=tgt.speed===0?-shown:Math.max(-3,Math.min(3,dlt));
+    $('hSpeed').textContent=shown;
+    if(!still){scroll+=shown*0.25;$('tick').style.backgroundPosition='0 '+scroll+'px';}
+  },30);
+
+  const copyBtn=(btn,text)=>btn.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(text());btn.textContent='Copied';}catch(e){btn.textContent='Select to copy';}
+    setTimeout(()=>{btn.textContent='Copy'},1800);
+  });
+  copyBtn($('copy'),()=>$('mail').textContent);
+  copyBtn($('copyCode'),()=>$('snip').textContent);
+}
+</script>
+</body>
+</html>
